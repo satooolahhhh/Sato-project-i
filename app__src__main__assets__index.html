@@ -374,7 +374,7 @@ function maker(src,img,m,clip){
    let sw=still.naturalWidth||still.width,sh=still.naturalHeight||still.height;const c=el('canvas'),side=opt.wa?720:RES[opt.res],rate=opt.wa?30:FPS[opt.fps];
    let cw=sw,ch=sh;if(ratio){if(cw/ch>ratio)cw=ch*ratio;else ch=cw/ratio}
    const k=Math.min(side/Math.min(cw,ch),3840/Math.max(cw,ch));c.width=Math.round(cw*k/2)*2;c.height=Math.round(ch*k/2)*2;c.style.cssText='max-width:100%;max-height:360px;border-radius:22px';view.append(c);
-   const g=c.getContext('2d'),draw=(s,w,h,zoom=1,alpha=1)=>{const z=Math.max(c.width/w,c.height/h)*zoom;g.globalAlpha=alpha;g.drawImage(s,(c.width-w*z)/2,(c.height-h*z)/2,w*z,h*z);g.globalAlpha=1};
+   const g=c.getContext('2d',{alpha:false}),draw=(s,w,h,zoom=1,alpha=1)=>{const z=Math.max(c.width/w,c.height/h)*zoom;g.globalAlpha=alpha;g.drawImage(s,(c.width-w*z)/2,(c.height-h*z)/2,w*z,h*z);g.globalAlpha=1};
    const photo=(z,a)=>draw(still,sw,sh,z,a),movie=(z,a)=>draw(v,v.videoWidth,v.videoHeight,z,a);
    // versi HD / efek HDR dari foto, disiapkan sebelum merekam
    const fine=el('canvas');fine.width=c.width;fine.height=c.height;const fg=fine.getContext('2d');fg.imageSmoothingQuality='high';
@@ -758,7 +758,7 @@ function drawCaption(c){
  const g=c.getContext('2d'),forced=wm.capPos?KIND[wm.capPos]:null,box=cap.recording?(cap.fixed||(cap.fixed=pick(c,forced))):pick(c,forced);
  const sty=wm.capSty?STY[wm.capSty]:styleFor(wm.capText),S=ST[sty],short=Math.min(c.width,c.height),{size,lines,lh,sp}=layout(g,sty,wm.capText,box.w,box.h,short);
  const blockH=lines.length*lh,top=S.fill?box.y+(box.h-blockH)/2:box.an==='top'?box.y:box.an==='bottom'?box.y+box.h-blockH:box.y+(box.h-blockH)/2;
- const q=cap.recording?Math.max(0,Math.min(1,(performance.now()-(cap.t0||0)-300)/800)):1,a=1-(1-q)**3;
+ cap.size=size;const q=cap.recording&&!cap.ovMode?Math.max(0,Math.min(1,(performance.now()-(cap.t0||0)-300)/800)):1,a=1-(1-q)**3;
  const cs=wm.capCol||0,pal=cs&&cs<7?PAL[cs]:null,fillC=cs===7?box.accent:pal?pal[0]:box.col,light=cs===7?true:pal?!!pal[1]:box.dark;
  g.save();g.globalAlpha=a;g.translate(0,(1-a)*size*.5);
  // bayangan lembut di belakang teks agar tetap terbaca
@@ -774,7 +774,19 @@ function drawCaption(c){
   for(const w of ws){g.font=fontFor(S,size,w.e);g.fillText(w.t,x,y);x+=w.w+gap}});
  g.restore();
 }
-const oldStamp=stamp;stamp=c=>{if(wm.capOn&&wm.capText&&wm.capText.trim())drawCaption(c);oldStamp(c)};
+const oldStamp=stamp;
+stamp=c=>{const capOn=!!(wm.capOn&&wm.capText&&wm.capText.trim());
+ if(!cap.recording){if(capOn)drawCaption(c);oldStamp(c);return}
+ // saat merekam: teks dan watermark digambar SEKALI ke lapisan transparan, lalu ditempel tiap frame (jauh lebih ringan)
+ if(!capOn&&!wm.on)return;
+ const key=[c.width,c.height,wm.on,wm.text,wm.pos,capOn,wm.capText,wm.capPos,wm.capSty,wm.capCol].join('|');
+ if(cap.ovKey!==key){
+  if(capOn&&!cap.fixed)cap.fixed=pick(c,wm.capPos?KIND[wm.capPos]:null);
+  const o=document.createElement('canvas');o.width=c.width;o.height=c.height;cap.ovMode=true;try{if(capOn)drawCaption(o);oldStamp(o)}finally{cap.ovMode=false}
+  cap.ov=o;cap.ovKey=key}
+ const g=c.getContext('2d'),q=Math.max(0,Math.min(1,(performance.now()-(cap.t0||0)-300)/800)),a=1-(1-q)**3;
+ g.save();g.globalAlpha=a;g.translate(0,(1-a)*(cap.size||40)*.5);g.drawImage(cap.ov,0,0);g.restore();
+};
 const oldWm=wmBox;wmBox=change=>{const box=oldWm(change),wrap=document.createElement('div'),row=document.createElement('div'),text=document.createElement('textarea'),names=['\u2728 Posisi: Otomatis','\u2B05 Kiri','\u27A1 Kanan','\u2B06 Atas','\u2B07 Bawah'];
  wm.capPos=wm.capPos||0;wm.capSty=wm.capSty||0;const sw=button('',()=>{wm.capOn=!wm.capOn;cap.cache=null;paint();change()},wrap),pos=button('',()=>{grid.hidden=!grid.hidden},row),colB=button('',()=>{wm.capCol=((wm.capCol||0)+1)%8;paint();change()},row),sty=button('',()=>{wm.capSty=(wm.capSty+1)%5;cap.cache=null;paint();change()},row);
  const paint=()=>{sw.textContent='\uD83D\uDCAC Teks besar '+(wm.capOn?'ON':'OFF');sw.setAttribute('aria-pressed',!!wm.capOn);row.style.display=wm.capOn?'flex':'none';pos.textContent=wm.capPos?'\uD83D\uDCCD '+KIND[wm.capPos]:'\u2728 Posisi: Otomatis';colB.textContent='\uD83D\uDD8C Warna: '+COLN[wm.capCol||0];grid.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',(i<9?i+1:0)===wm.capPos));sty.textContent='\uD83C\uDFA8 Gaya: '+STY[wm.capSty]};
@@ -784,7 +796,7 @@ const oldWm=wmBox;wmBox=change=>{const box=oldWm(change),wrap=document.createEle
  ['\u2196','\u2191','\u2197','\u2190','\u25CF','\u2192','\u2199','\u2193','\u2198'].forEach((t,i)=>button(t,()=>{wm.capPos=i+1;grid.hidden=true;paint();change()},grid));
  button('\u2728 Otomatis',()=>{wm.capPos=0;grid.hidden=true;paint();change()},grid).style.gridColumn='1 / -1';
  wrap.append(row,grid);box.append(wrap);paint();return box};
-const rs=MediaRecorder.prototype.start;MediaRecorder.prototype.start=function(...a){cap.fixed=null;cap.recording=true;cap.t0=performance.now();this.addEventListener('stop',()=>cap.recording=false);return rs.apply(this,a)};
+const rs=MediaRecorder.prototype.start;MediaRecorder.prototype.start=function(...a){cap.fixed=null;cap.ovKey=null;cap.recording=true;cap.t0=performance.now();this.addEventListener('stop',()=>cap.recording=false);return rs.apply(this,a)};
 })();
 </script>
 <style>
@@ -857,7 +869,7 @@ function editor(f){
      await new Promise((ok,no)=>{v.onloadedmetadata=ok;v.onerror=()=>no(new Error(HEVC));setTimeout(()=>no(new Error(HEVC)),8000)});
      v.currentTime=st.start;await new Promise(ok=>{v.onseeked=ok;setTimeout(ok,1500)});
      const side=opt.wa?720:RES[opt.res],rate=opt.wa?30:FPS[opt.fps],len=Math.min(st.len,(v.duration||st.len)-st.start,60),[cw,ch]=dims(v),k=Math.min(side/Math.min(cw,ch),3840/Math.max(cw,ch)),c=el('canvas');
-     c.width=Math.round(cw*k/2)*2;c.height=Math.round(ch*k/2)*2;res.append(c);const g=c.getContext('2d');cover(g,c,v,v.videoWidth,v.videoHeight);
+     c.width=Math.round(cw*k/2)*2;c.height=Math.round(ch*k/2)*2;res.append(c);const g=c.getContext('2d',{alpha:false});cover(g,c,v,v.videoWidth,v.videoHeight);
      const out=ac.createMediaStreamDestination();let any=false;
      if(st.orig)try{ac.createMediaElementSource(v).connect(out);any=true}catch(e){}
      if(st.music){const buf=await ac.decodeAudioData(await st.music.arrayBuffer()).catch(()=>{throw new Error('file lagu tidak bisa dibaca, coba MP3 atau M4A lain')}),a=ac.createBufferSource();a.buffer=buf;a.connect(out);a.start(0,Math.min(st.at,Math.max(0,buf.duration-1)));any=true}
@@ -943,7 +955,7 @@ const p0=photo;photo=async(f,m)=>p0(f,m?await fixDV(m):m);
 // Upscale kualitas tinggi (Lanczos + penajaman hanya di tepi). Bukan AI, tidak mengarang detail.
 const taps=(sw,dw)=>{const s=sw/dw,idx=new Int32Array(dw*6),w=new Float32Array(dw*6),sinc=x=>x===0?1:Math.sin(Math.PI*x)/(Math.PI*x),lz=x=>Math.abs(x)<3?sinc(x)*sinc(x/3):0;
  for(let d=0;d<dw;d++){const c=(d+.5)*s-.5,b=Math.floor(c)-2;let t=0;for(let k=0;k<6;k++){const wk=lz(b+k-c);w[d*6+k]=wk;t+=wk;idx[d*6+k]=Math.max(0,Math.min(sw-1,b+k))}for(let k=0;k<6;k++)w[d*6+k]/=t}return{idx,w}};
-function hq(src){
+function hq(src,soft){
  const sw=src.width,sh=src.height,long=Math.max(sw,sh),k=long<3840?Math.min(2,3840/long):Math.min(1,Math.sqrt(16e6/(sw*sh))),dw=Math.round(sw*k),dh=Math.round(sh*k);
  const sc=document.createElement('canvas');sc.width=sw;sc.height=sh;sc.getContext('2d').drawImage(src,0,0);const s=sc.getContext('2d').getImageData(0,0,sw,sh).data;
  const out=document.createElement('canvas');out.width=dw;out.height=dh;const og=out.getContext('2d'),res=og.createImageData(dw,dh),o=res.data;
@@ -955,11 +967,36 @@ function hq(src){
  const n=dw*dh,L=new Float32Array(n);for(let i=0;i<n;i++)L[i]=.299*o[i*4]+.587*o[i*4+1]+.114*o[i*4+2];
  const blur=q=>{const h=new Float32Array(n),r2=new Float32Array(n);for(let y=0;y<dh;y++)for(let x=0;x<dw;x++){const i=y*dw+x;h[i]=(q[y*dw+Math.max(0,x-1)]+q[i]+q[y*dw+Math.min(dw-1,x+1)])/3}for(let y=0;y<dh;y++){const a=Math.max(0,y-1)*dw,m=y*dw,c2=Math.min(dh-1,y+1)*dw;for(let x=0;x<dw;x++)r2[m+x]=(h[a+x]+h[m+x]+h[c2+x])/3}return r2};
  const B=blur(L),B2=blur(blur(blur(B)));
- for(let i=0;i<n;i++){const d=L[i]-B[i],a=Math.abs(d);let v=a>2?Math.sign(d)*(a-2)*1.1:0;v+=(L[i]-B2[i])*.3;const j=i*4;o[j]+=v;o[j+1]+=v;o[j+2]+=v}
+ for(let i=0;i<n;i++){const d=L[i]-B[i],a=Math.abs(d);let v=a>2?Math.sign(d)*(a-2)*(soft?.55:1.1):0;v+=(L[i]-B2[i])*(soft?.15:.3);const j=i*4;o[j]+=v;o[j+1]+=v;o[j+2]+=v}
  og.putImageData(res,0,0);return out;
 }
-const base=upscale;upscale=src=>opt.hq?hq(src):base(src);
-function toggle(parent){const b=button('',()=>{opt.hq=!opt.hq;persist();t()},parent),t=()=>{b.textContent='\uD83D\uDD2C Upscale kualitas tinggi '+(opt.hq?'ON':'OFF');b.title='Lanczos + penajaman di tepi. Bukan AI. Lebih lambat.'};t();return b}
+function gcam(src){
+ const lv=opt.gcam,sr=lv===2?20:12,cl=lv===2?.32:.2,lift=lv===2?.55:.38,w=src.width,h=src.height,n=w*h;
+ const im=src.getContext('2d').getImageData(0,0,w,h),d=im.data,Y=new Uint8ClampedArray(n),Cb=new Int16Array(n),Cr=new Int16Array(n);
+ for(let i=0,j=0;i<n;i++,j+=4){const R=d[j],G=d[j+1],B=d[j+2],y=.299*R+.587*G+.114*B;Y[i]=y;Cb[i]=B-y;Cr[i]=R-y}
+ // 1) kurangi noise: bilateral yang menjaga tepi, warna dihaluskan lebih kuat
+ const OFF=[[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1],[2,0],[-2,0],[0,2],[0,-2]],SW=OFF.map(([a,b])=>Math.exp(-(a*a+b*b)/3.92)),idx=OFF.map(([a,b])=>b*w+a),WL=new Float32Array(256),WC=new Float32Array(256);
+ for(let k=0;k<256;k++){WL[k]=Math.exp(-k*k/(2*sr*sr));WC[k]=Math.exp(-k*k/(9.6*sr*sr))}
+ const Y2=Y.slice(),Cb2=Cb.slice(),Cr2=Cr.slice();
+ for(let y=2;y<h-2;y++)for(let x=2,i=y*w+2;x<w-2;x++,i++){const yc=Y[i];let sY=0,wY=0,sB=0,sR=0,wC=0;for(let k=0;k<13;k++){const q=i+idx[k],dy=Math.abs(Y[q]-yc),a=SW[k]*WL[dy],b=SW[k]*WC[dy];sY+=a*Y[q];wY+=a;sB+=b*Cb[q];sR+=b*Cr[q];wC+=b}Y2[i]=sY/wY;Cb2[i]=sB/wC;Cr2[i]=sR/wC}
+ // 2) lapisan dasar (cahaya) untuk tone mapping lokal ala HDR+
+ const f=Math.max(1,Math.round(Math.max(w,h)/360)),sw=Math.ceil(w/f),sh=Math.ceil(h/f);let S=new Float32Array(sw*sh),T=new Float32Array(sw*sh);const cnt=new Float32Array(sw*sh);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=((y/f)|0)*sw+((x/f)|0);S[k]+=Y2[y*w+x];cnt[k]++}
+ for(let k=0;k<S.length;k++)S[k]/=cnt[k]||1;
+ const r=Math.max(4,Math.round(sw/18));
+ for(let pass=0;pass<2;pass++){
+  for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){let a=0;for(let k=-r;k<=r;k++)a+=S[y*sw+Math.max(0,Math.min(sw-1,x+k))];T[y*sw+x]=a/(2*r+1)}
+  for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){let a=0;for(let k=-r;k<=r;k++)a+=T[Math.max(0,Math.min(sh-1,y+k))*sw+x];S[y*sw+x]=a/(2*r+1)}}
+ for(let y=0;y<h;y++){const gy=Math.min(sh-1.001,y/f),y0=gy|0,fy=gy-y0;
+  for(let x=0;x<w;x++){const gx=Math.min(sw-1.001,x/f),x0=gx|0,fx=gx-x0,i=y*w+x,j=i*4,
+   base=(S[y0*sw+x0]*(1-fx)+S[y0*sw+x0+1]*fx)*(1-fy)+(S[(y0+1)*sw+x0]*(1-fx)+S[(y0+1)*sw+x0+1]*fx)*fy,yy=Y2[i],det=yy-base,t=base/255;
+   const f1=t+lift*(1-t)*(1-t)*t*2,f2=f1-.08*f1*f1*f1,yn=255*f2+(Math.abs(det)>2?det*(1+cl):det*(1+cl*.3)),sat=1.05+.1*(1-t),R=yn+Cr2[i]*sat,B=yn+Cb2[i]*sat;
+   d[j]=R;d[j+1]=(yn-.299*R-.114*B)/.587;d[j+2]=B}}
+ const out=document.createElement('canvas');out.width=w;out.height=h;out.getContext('2d').putImageData(im,0,0);return out;
+}
+const base=upscale;upscale=src=>{const s=opt.gcam?gcam(src):src;return opt.hq?hq(s,!!opt.gcam):base(s)};
+function toggle(parent){const b=button('',()=>{opt.hq=!opt.hq;persist();t()},parent),t=()=>{b.textContent='\uD83D\uDD2C Upscale kualitas tinggi '+(opt.hq?'ON':'OFF');b.title='Lanczos + penajaman di tepi. Bukan AI. Lebih lambat.'};t();
+ const g2=button('',()=>{opt.gcam=((opt.gcam||0)+1)%3;persist();t2()},parent),t2=()=>{g2.textContent='\uD83D\uDCF7 Gaya Gcam: '+['OFF','Halus','Kuat'][opt.gcam||0];g2.title='Kurangi noise + tone mapping lokal dari satu foto. Bukan gabungan banyak foto seperti Gcam asli.'};t2();return b}
 window.__hqToggle=toggle;
 const oldChoices=choices;choices=(c,box,cur,cancel,prefix)=>{oldChoices(c,box,cur,cancel,prefix);const n=document.createElement('p');n.textContent=(Math.max(c.width,c.height)>=3840?'Foto ini sudah lebih besar dari 4K, jadi tidak diperbesar lagi; yang berubah hanya ketajaman dan detail. ':'')+'Upscale ini bukan AI. Tekan Zoom 100% pada Sebelum / sesudah untuk melihat bedanya.';toggle(box);box.append(n)};
 })();
