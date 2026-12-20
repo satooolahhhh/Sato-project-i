@@ -352,7 +352,7 @@ function maker(src,img,m,clip){
  const mBtn=button('',()=>{if(!merge&&!others().length){note.textContent='Pilih minimal 2 foto live sekaligus (foto dan videonya) untuk digabung.';return}merge=!merge;label();redo()},wrap);
  const kBtn=button('',()=>{opt.keep=!opt.keep;if(!opt.keep)try{localStorage.removeItem('pengaturan')}catch(e){}label()},wrap);
  const ask=el('div');button('\u21BA Reset',()=>{if(ask.firstChild){ask.replaceChildren();return}const q=el('p');q.textContent='Benar mau reset semua pengaturan?';ask.append(q);
-  button('Ya, reset',()=>{Object.assign(wm,{on:false,text:'',pos:2,capOn:false,capText:'',capPos:0,capSty:0});Object.assign(opt,{trans:0,hold:0,ratio:0,keep:false,res:1,fps:1,wa:false});ratio=0;liveStill=null;try{localStorage.removeItem('pengaturan')}catch(e){}
+  button('Ya, reset',()=>{Object.assign(wm,{on:false,text:'',pos:2,capOn:false,capText:'',capPos:0,capSty:0,capCol:0});Object.assign(opt,{trans:0,hold:0,ratio:0,keep:false,res:1,fps:1,wa:false});ratio=0;liveStill=null;try{localStorage.removeItem('pengaturan')}catch(e){}
    const old=$('#out .studio');if(old){$('#out .edit-open')?.remove();old.remove();studio(img)}wrap.remove();maker(src,img,m,clip);m.lastChild.querySelector('button').click()},ask);button('Tidak',()=>ask.replaceChildren(),ask)},wrap);wrap.append(ask);
  const label=()=>{tBtn.textContent='\u2728 Transisi: '+TRANS[opt.trans];hBtn.textContent='\u23F1 Foto akhir: '+HOLD[opt.hold]+' dtk';mBtn.textContent='\uD83D\uDD17 Gabung foto live '+(merge?'ON':'OFF');kBtn.textContent='\uD83D\uDCBE Simpan pengaturan '+(opt.keep?'ON':'OFF')};label();
  const choose=(title,key,names)=>{const p=el('p'),sg=segmented(title,names.map((n,i)=>[n,String(i)]));p.textContent=title;sg.querySelectorAll('button')[opt[key]].click();sg.onpick=()=>{opt[key]=+sg.value;persist();redo()};wrap.append(p,sg)};
@@ -498,15 +498,20 @@ function choices(c,box,cur,cancel,prefix='bingkai'){
  if(cur&&cur.big!==c)compare(c,cur,box);
 }
 function compare(c,{big,hdr},box){
- const el=t=>document.createElement(t),wrap=el('div'),holder=el('div'),a=el('img'),b=el('img'),r=el('input'),cap=el('p');
- cap.textContent='Sebelum \u2194 sesudah ('+(hdr?'HD + HDR':'HD')+') \u00b7 geser';a.alt='Sebelum';b.alt='Sesudah';
- holder.style.cssText='position:relative;border-radius:22px;overflow:hidden';a.style.cssText=b.style.cssText='display:block;width:100%';b.style.cssText+=';position:absolute;inset:0;height:100%';
- r.type='range';r.value=50;r.setAttribute('aria-label','Geser sebelum dan sesudah');r.style.cssText='position:static;opacity:1;width:100%';const line=el('div'),tagA=el('span'),tagB=el('span');line.style.cssText='position:absolute;top:0;bottom:0;width:5px;translate:-50% 0;border-radius:99px;pointer-events:none;background:linear-gradient(180deg,#ffffffe0,#ffffff55 50%,#ffffffe0);box-shadow:0 0 0 1px #ffffffaa,0 0 14px #fff8,inset 0 0 4px #fff;-webkit-backdrop-filter:blur(6px) saturate(180%);backdrop-filter:blur(6px) saturate(180%)';
+ const el=t=>document.createElement(t),wrap=el('div'),holder=el('div'),la=el('div'),lb=el('div'),a=el('img'),b=el('img'),r=el('input'),cap=el('p'),line=el('div'),tagA=el('span'),tagB=el('span');
+ cap.textContent='Sebelum \u2194 sesudah ('+(hdr?'HD + HDR':'HD')+') \u00b7 geser garis';a.alt='Sebelum';b.alt='Sesudah';
+ holder.style.cssText='position:relative;border-radius:22px;overflow:hidden;touch-action:pan-y';la.style.cssText='position:relative';lb.style.cssText='position:absolute;inset:0;overflow:hidden';
+ a.style.cssText='display:block;width:100%;transition:transform .25s';b.style.cssText='display:block;width:100%;height:100%;transition:transform .25s';
+ line.style.cssText='position:absolute;top:0;bottom:0;width:5px;translate:-50% 0;border-radius:99px;pointer-events:none;background:linear-gradient(180deg,#ffffffe0,#ffffff55 50%,#ffffffe0);box-shadow:0 0 0 1px #ffffffaa,0 0 14px #fff8,inset 0 0 4px #fff;-webkit-backdrop-filter:blur(6px) saturate(180%);backdrop-filter:blur(6px) saturate(180%)';
  line.innerHTML='<i style="position:absolute;top:50%;left:50%;width:34px;height:34px;translate:-50% -50%;border-radius:50%;background:#ffffff55;border:1.5px solid #fff;box-shadow:0 4px 14px #0005,inset 0 1px 2px #fff;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)"></i>';
  for(const [t,n,side] of [[tagA,'Sebelum','left'],[tagB,'Sesudah','right']]){t.textContent=n;t.style.cssText='position:absolute;top:10px;'+side+':10px;padding:3px 10px;border-radius:99px;font-size:.8rem;font-weight:700;color:#fff;background:#0006;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);pointer-events:none'}
- r.oninput=()=>{b.style.clipPath='inset(0 0 0 '+r.value+'%)';line.style.left=r.value+'%'};r.oninput();
+ r.type='range';r.value=50;r.setAttribute('aria-label','Geser sebelum dan sesudah');r.style.cssText='position:static;opacity:1;width:100%';
+ r.oninput=()=>{lb.style.clipPath='inset(0 0 0 '+r.value+'%)';line.style.left=r.value+'%'};r.oninput();
  jpegOf(c,.92).then(x=>a.src=URL.createObjectURL(x),()=>{});buildJpeg(big,.92,hdr).then(x=>b.src=URL.createObjectURL(x),()=>{});
- holder.append(a,b,line,tagA,tagB);wrap.append(cap,holder,r);box.append(wrap);
+ la.append(a);lb.append(b);holder.append(la,lb,line,tagA,tagB);wrap.append(cap,holder,r);box.append(wrap);
+ let zoomOn=false;const origin=e=>{const q=holder.getBoundingClientRect();a.style.transformOrigin=b.style.transformOrigin=(e.clientX-q.left)/q.width*100+'% '+(e.clientY-q.top)/q.height*100+'%'};
+ const zb=button('\uD83D\uDD0D Zoom 100%',()=>{zoomOn=!zoomOn;const k=zoomOn?Math.max(2,Math.min(10,(a.naturalWidth||1000)/holder.clientWidth)):1;a.style.transform=b.style.transform='scale('+k+')';holder.style.touchAction=zoomOn?'none':'pan-y';zb.textContent=zoomOn?'\u2715 Tutup zoom':'\uD83D\uDD0D Zoom 100%'},wrap);
+ holder.addEventListener('pointerdown',e=>{if(zoomOn)origin(e)});holder.addEventListener('pointermove',e=>{if(zoomOn)origin(e)});
 }
 function upscale(src){
  const long=Math.max(src.width,src.height),k=long<3840?Math.min(2,3840/long):Math.min(1,Math.sqrt(16e6/(src.width*src.height))),c=document.createElement('canvas');c.width=Math.round(src.width*k);c.height=Math.round(src.height*k);
@@ -705,7 +710,7 @@ document.body.append(orb,panel);apply();
 <script>
 (()=>{
 const cap={fixed:null,recording:false,cache:null,forced:null};
-const KIND=['','Kiri','Kanan','Atas','Bawah'],STY=['Otomatis','Besar','Elegan','Campur','Minimal'];
+const KIND=['','Kiri Atas','Atas','Kanan Atas','Kiri','Tengah','Kanan','Kiri Bawah','Bawah','Kanan Bawah'],COLN=['Otomatis','Putih','Hitam','Kuning','Pink','Biru muda','Mint','Aksen foto'],PAL=[null,['#ffffff',1],['#111111',0],['#ffe14d',1],['#ff8fc7',1],['#8fd3ff',1],['#8dffc8',1]],GR={'Kiri Atas':[.05,.05,.42,.3,'top'],'Atas':[.1,.05,.8,.26,'top'],'Kanan Atas':[.53,.05,.42,.3,'top'],'Kiri':[.05,.25,.4,.5,'center'],'Tengah':[.15,.3,.7,.4,'center'],'Kanan':[.55,.25,.4,.5,'center'],'Kiri Bawah':[.05,.65,.42,.3,'bottom'],'Bawah':[.1,.69,.8,.26,'bottom'],'Kanan Bawah':[.53,.65,.42,.3,'bottom']},STY=['Otomatis','Besar','Elegan','Campur','Minimal'];
 const ST={Besar:{f:s=>`600 ${s}px "Helvetica Neue",Montserrat,Arial,sans-serif`,fill:true},Elegan:{f:s=>`italic 500 ${s}px "Playfair Display",Georgia,serif`,frac:.075,align:'edge'},Campur:{mix:true,frac:.062,align:'edge'},Minimal:{f:s=>`300 ${s}px Montserrat,"Helvetica Neue",Arial,sans-serif`,frac:.04,align:'center',upper:true,sp:.18}};
 for(const f of ['300 20px Montserrat','600 20px Montserrat','italic 500 20px "Playfair Display"'])document.fonts?.load(f).then(()=>cap.cache=null).catch(()=>{});
 const styleFor=t=>{const n=t.trim().length;return n<=34?'Besar':n<=80?'Campur':'Minimal'};
@@ -720,9 +725,10 @@ function pick(c,forced){
  const I=fn=>{const a=new Float64Array(W*(gh+1));for(let y=0;y<gh;y++)for(let x=0;x<gw;x++)a[(y+1)*W+x+1]=fn(x,y,(y*gw+x)*4)+a[y*W+x+1]+a[(y+1)*W+x]-a[y*W+x];return a};
  const Ib=I((x,y)=>Math.abs(L(x+1,y)-L(x-1,y))+Math.abs(L(x,y+1)-L(x,y-1))),Il=I((x,y)=>L(x,y)),Il2=I((x,y)=>L(x,y)**2),Ir=I((x,y,i)=>d[i]),Ig=I((x,y,i)=>d[i+1]),Ibl=I((x,y,i)=>d[i+2]);
  const sum=(a,x0,y0,x1,y1)=>a[y1*W+x1]-a[y0*W+x1]-a[y1*W+x0]+a[y0*W+x0];
- const cands=[];
+ let cands=[];
  for(const [k,xs] of [['Kiri',.05],['Kanan']])for(const w of [.3,.4])for(const [an,y,h] of [['top',.06,.5],['center',.25,.5],['bottom',.44,.5],['center',.08,.84]])cands.push({k,an,x:k==='Kiri'?xs:1-.05-w,y,w,h});
  for(const [k,y] of [['Atas',.05],['Bawah',.95]])for(const h of [.2,.3])cands.push({k,an:k==='Atas'?'top':'bottom',x:.07,y:k==='Atas'?y:y-h,w:.86,h});
+ if(GR[forced]){const [x,y,w,h,an]=GR[forced];cands=[{k:forced,an,x,y,w,h}]}
  let best=null;
  for(const q of cands){if(forced&&forced!==q.k)continue;
   const x0=Math.floor(q.x*gw),y0=Math.floor(q.y*gh),x1=Math.ceil((q.x+q.w)*gw),y1=Math.ceil((q.y+q.h)*gh),n=(x1-x0)*(y1-y0);
@@ -733,7 +739,9 @@ function pick(c,forced){
  const [r,gg,b]=best.rgb,[h,s]=hsl(r,gg,b),dark=best.lum<140,bgL=rel(r,gg,b);
  let col=dark?`hsl(${h},${Math.min(s,.45)*100}%,94%)`:`hsl(${h},${Math.min(s,.55)*70}%,13%)`;
  const tone=dark?[245,245,245]:[20,20,20];if((Math.max(bgL,rel(...tone))+.05)/(Math.min(bgL,rel(...tone))+.05)<4.5)col=dark?'#fff':'#111';
- return{x:best.x*c.width,y:best.y*c.height,w:best.w*c.width,h:best.h*c.height,an:best.an,dark,col,right:best.k==='Kanan'};
+ let sr=0,sg=0,sb=0,sw2=0;for(let i=0;i<gw*gh;i++){const R=d[i*4],G=d[i*4+1],B=d[i*4+2],mx=Math.max(R,G,B),mn=Math.min(R,G,B),sa=mx?(mx-mn)/mx:0,wt=sa*sa*sa+.001;sr+=R*wt;sg+=G*wt;sb+=B*wt;sw2+=wt}
+ const [ah,as]=hsl(sr/sw2,sg/sw2,sb/sw2),accent=`hsl(${ah},${Math.max(as,.55)*100}%,72%)`;
+ return{x:best.x*c.width,y:best.y*c.height,w:best.w*c.width,h:best.h*c.height,an:best.an,dark,col,accent,right:best.x+best.w/2>.6,mid:Math.abs(best.x+best.w/2-.5)<.12};
 }
 const fontFor=(S,size,e)=>S.mix?(e?`italic 500 ${size*1.16}px "Playfair Display",Georgia,serif`:`300 ${size}px Montserrat,"Helvetica Neue",Arial,sans-serif`):S.f(size);
 function layout(g,sty,text,w,h,short){
@@ -751,13 +759,14 @@ function drawCaption(c){
  const sty=wm.capSty?STY[wm.capSty]:styleFor(wm.capText),S=ST[sty],short=Math.min(c.width,c.height),{size,lines,lh,sp}=layout(g,sty,wm.capText,box.w,box.h,short);
  const blockH=lines.length*lh,top=S.fill?box.y+(box.h-blockH)/2:box.an==='top'?box.y:box.an==='bottom'?box.y+box.h-blockH:box.y+(box.h-blockH)/2;
  const q=cap.recording?Math.max(0,Math.min(1,(performance.now()-(cap.t0||0)-300)/800)):1,a=1-(1-q)**3;
+ const cs=wm.capCol||0,pal=cs&&cs<7?PAL[cs]:null,fillC=cs===7?box.accent:pal?pal[0]:box.col,light=cs===7?true:pal?!!pal[1]:box.dark;
  g.save();g.globalAlpha=a;g.translate(0,(1-a)*size*.5);
  // bayangan lembut di belakang teks agar tetap terbaca
- {const cx=box.x+box.w/2,cy=top+blockH/2,rx=box.w*.62+size,ry=blockH*.75+size,gr=g.createRadialGradient(0,0,0,0,0,1);gr.addColorStop(0,box.dark?'rgba(0,0,0,.30)':'rgba(255,255,255,.30)');gr.addColorStop(1,'rgba(0,0,0,0)');
+ {const cx=box.x+box.w/2,cy=top+blockH/2,rx=box.w*.62+size,ry=blockH*.75+size,gr=g.createRadialGradient(0,0,0,0,0,1);gr.addColorStop(0,light?'rgba(0,0,0,.30)':'rgba(255,255,255,.30)');gr.addColorStop(1,'rgba(0,0,0,0)');
   g.save();g.translate(cx,cy);g.scale(rx,ry);g.fillStyle=gr;g.fillRect(-1,-1,2,2);g.restore()}
- g.textBaseline='alphabetic';g.fillStyle=box.col;g.strokeStyle=box.col;g.shadowColor=box.dark?'#0006':'#fff5';g.shadowBlur=cap.recording?0:size/8;
+ g.textBaseline='alphabetic';g.fillStyle=fillC;g.strokeStyle=fillC;g.shadowColor=light?'#0006':'#fff5';g.shadowBlur=cap.recording?0:size/8;
  if('letterSpacing' in g)g.letterSpacing=(S.sp?S.sp*size:0)+'px';
- const align=(wid)=>S.align==='center'?box.x+(box.w-wid)/2:S.align==='edge'&&box.right?box.x+box.w-wid:box.x;
+ const align=(wid)=>S.align==='center'||(S.align==='edge'&&box.mid)?box.x+(box.w-wid)/2:S.align==='edge'&&box.right?box.x+box.w-wid:box.x;
  // garis tipis sebagai aksen
  if(!S.fill&&top>size){const lw=size*2.4;g.save();g.globalAlpha=a*.7;g.lineWidth=Math.max(2,size/16);const x0=align(lw);g.beginPath();g.moveTo(x0,top-size*.45);g.lineTo(x0+lw,top-size*.45);g.stroke();g.restore()}
  lines.forEach((ws,i)=>{const base=ws.reduce((t,x)=>t+x.w,0),y=top+i*lh+size*.92,last=i===lines.length-1;
@@ -767,10 +776,14 @@ function drawCaption(c){
 }
 const oldStamp=stamp;stamp=c=>{if(wm.capOn&&wm.capText&&wm.capText.trim())drawCaption(c);oldStamp(c)};
 const oldWm=wmBox;wmBox=change=>{const box=oldWm(change),wrap=document.createElement('div'),row=document.createElement('div'),text=document.createElement('textarea'),names=['\u2728 Posisi: Otomatis','\u2B05 Kiri','\u27A1 Kanan','\u2B06 Atas','\u2B07 Bawah'];
- wm.capPos=wm.capPos||0;wm.capSty=wm.capSty||0;const sw=button('',()=>{wm.capOn=!wm.capOn;cap.cache=null;paint();change()},wrap),pos=button('',()=>{wm.capPos=(wm.capPos+1)%5;paint();change()},row),sty=button('',()=>{wm.capSty=(wm.capSty+1)%5;cap.cache=null;paint();change()},row);
- const paint=()=>{sw.textContent='\uD83D\uDCAC Teks besar '+(wm.capOn?'ON':'OFF');sw.setAttribute('aria-pressed',!!wm.capOn);row.style.display=wm.capOn?'flex':'none';pos.textContent=names[wm.capPos];sty.textContent='\uD83C\uDFA8 Gaya: '+STY[wm.capSty]};
+ wm.capPos=wm.capPos||0;wm.capSty=wm.capSty||0;const sw=button('',()=>{wm.capOn=!wm.capOn;cap.cache=null;paint();change()},wrap),pos=button('',()=>{grid.hidden=!grid.hidden},row),colB=button('',()=>{wm.capCol=((wm.capCol||0)+1)%8;paint();change()},row),sty=button('',()=>{wm.capSty=(wm.capSty+1)%5;cap.cache=null;paint();change()},row);
+ const paint=()=>{sw.textContent='\uD83D\uDCAC Teks besar '+(wm.capOn?'ON':'OFF');sw.setAttribute('aria-pressed',!!wm.capOn);row.style.display=wm.capOn?'flex':'none';pos.textContent=wm.capPos?'\uD83D\uDCCD '+KIND[wm.capPos]:'\u2728 Posisi: Otomatis';colB.textContent='\uD83D\uDD8C Warna: '+COLN[wm.capCol||0];grid.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',(i<9?i+1:0)===wm.capPos));sty.textContent='\uD83C\uDFA8 Gaya: '+STY[wm.capSty]};
  text.className='btn';text.rows=2;text.maxLength=140;text.placeholder='Tulis teks, mis. sorry i came so late';text.value=wm.capText||'';text.setAttribute('aria-label','Teks besar');text.style.cssText='flex:1 1 100%;min-width:0;margin:0 0 8px;font:inherit;border-radius:22px;resize:none;position:static;opacity:1';
- text.oninput=()=>{wm.capText=text.value;cap.cache=null;change()};row.style.cssText='gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px';row.prepend(text);wrap.append(row);box.append(wrap);paint();return box};
+ text.oninput=()=>{wm.capText=text.value;cap.cache=null;change()};row.style.cssText='gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px';row.prepend(text);
+ const grid=document.createElement('div');grid.className='pgrid';grid.hidden=true;
+ ['\u2196','\u2191','\u2197','\u2190','\u25CF','\u2192','\u2199','\u2193','\u2198'].forEach((t,i)=>button(t,()=>{wm.capPos=i+1;grid.hidden=true;paint();change()},grid));
+ button('\u2728 Otomatis',()=>{wm.capPos=0;grid.hidden=true;paint();change()},grid).style.gridColumn='1 / -1';
+ wrap.append(row,grid);box.append(wrap);paint();return box};
 const rs=MediaRecorder.prototype.start;MediaRecorder.prototype.start=function(...a){cap.fixed=null;cap.recording=true;cap.t0=performance.now();this.addEventListener('stop',()=>cap.recording=false);return rs.apply(this,a)};
 })();
 </script>
@@ -779,6 +792,10 @@ const rs=MediaRecorder.prototype.start;MediaRecorder.prototype.start=function(..
 .ved h3{margin:0 0 8px;font-size:1.15rem}.ved p{color:#fff}.ved .btn,.ved .seg button{color:#fff}.ved canvas,.ved video{max-width:100%;max-height:300px;border-radius:20px;display:block;margin:8px auto}
 .ved input[type=range],.ov input[type=range]{position:static;opacity:1;width:100%}
 .tpl{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+</style>
+<style>
+.pgrid{display:grid;grid-template-columns:repeat(3,64px);gap:8px;margin:6px 0 12px}.pgrid button.btn{margin:0;width:auto}.pgrid button[aria-pressed=true]{outline:2px solid #fff;outline-offset:2px}
+.ved label.btn,.ved button.btn{display:block;width:fit-content;margin:0 0 12px}.ved .tpl button.btn{display:inline-block;margin:0}.ved .pgrid button.btn{width:auto}
 </style>
 <script>
 (()=>{
@@ -934,17 +951,17 @@ function hq(src){
  else{const X=taps(sw,dw),Y=taps(sh,dh),tmp=new Float32Array(dw*sh*4);
   for(let y=0;y<sh;y++)for(let x=0;x<dw;x++){let r=0,g=0,b=0;for(let t=0;t<6;t++){const i=(y*sw+X.idx[x*6+t])*4,w=X.w[x*6+t];r+=s[i]*w;g+=s[i+1]*w;b+=s[i+2]*w}const j=(y*dw+x)*4;tmp[j]=r;tmp[j+1]=g;tmp[j+2]=b}
   for(let y=0;y<dh;y++)for(let x=0;x<dw;x++){let r=0,g=0,b=0;for(let t=0;t<6;t++){const i=(Y.idx[y*6+t]*dw+x)*4,w=Y.w[y*6+t];r+=tmp[i]*w;g+=tmp[i+1]*w;b+=tmp[i+2]*w}const j=(y*dw+x)*4;o[j]=r;o[j+1]=g;o[j+2]=b;o[j+3]=255}}
- // penajaman hanya di tepi: detail kecil (noise) diabaikan
- const n=dw*dh,L=new Float32Array(n),B=new Float32Array(n);for(let i=0;i<n;i++)L[i]=.299*o[i*4]+.587*o[i*4+1]+.114*o[i*4+2];
- const H=new Float32Array(n);for(let y=0;y<dh;y++)for(let x=0;x<dw;x++){const i=y*dw+x;H[i]=(L[y*dw+Math.max(0,x-1)]+L[i]+L[y*dw+Math.min(dw-1,x+1)])/3}
- for(let y=0;y<dh;y++){const a=Math.max(0,y-1)*dw,m=y*dw,c=Math.min(dh-1,y+1)*dw;for(let x=0;x<dw;x++)B[m+x]=(H[a+x]+H[m+x]+H[c+x])/3}
- for(let i=0;i<n;i++){const d=L[i]-B[i],a=Math.abs(d);if(a>3){const v=Math.sign(d)*(a-3)*.7,j=i*4;o[j]+=v;o[j+1]+=v;o[j+2]+=v}}
+ // penajaman tepi + kontras lokal (bukan AI)
+ const n=dw*dh,L=new Float32Array(n);for(let i=0;i<n;i++)L[i]=.299*o[i*4]+.587*o[i*4+1]+.114*o[i*4+2];
+ const blur=q=>{const h=new Float32Array(n),r2=new Float32Array(n);for(let y=0;y<dh;y++)for(let x=0;x<dw;x++){const i=y*dw+x;h[i]=(q[y*dw+Math.max(0,x-1)]+q[i]+q[y*dw+Math.min(dw-1,x+1)])/3}for(let y=0;y<dh;y++){const a=Math.max(0,y-1)*dw,m=y*dw,c2=Math.min(dh-1,y+1)*dw;for(let x=0;x<dw;x++)r2[m+x]=(h[a+x]+h[m+x]+h[c2+x])/3}return r2};
+ const B=blur(L),B2=blur(blur(blur(B)));
+ for(let i=0;i<n;i++){const d=L[i]-B[i],a=Math.abs(d);let v=a>2?Math.sign(d)*(a-2)*1.1:0;v+=(L[i]-B2[i])*.3;const j=i*4;o[j]+=v;o[j+1]+=v;o[j+2]+=v}
  og.putImageData(res,0,0);return out;
 }
 const base=upscale;upscale=src=>opt.hq?hq(src):base(src);
 function toggle(parent){const b=button('',()=>{opt.hq=!opt.hq;persist();t()},parent),t=()=>{b.textContent='\uD83D\uDD2C Upscale kualitas tinggi '+(opt.hq?'ON':'OFF');b.title='Lanczos + penajaman di tepi. Bukan AI. Lebih lambat.'};t();return b}
 window.__hqToggle=toggle;
-const oldChoices=choices;choices=(c,box,cur,cancel,prefix)=>{oldChoices(c,box,cur,cancel,prefix);const n=document.createElement('p');n.textContent='Upscale tidak menambah detail asli, hanya membuat pembesaran lebih halus dan tajam.';toggle(box);box.append(n)};
+const oldChoices=choices;choices=(c,box,cur,cancel,prefix)=>{oldChoices(c,box,cur,cancel,prefix);const n=document.createElement('p');n.textContent=(Math.max(c.width,c.height)>=3840?'Foto ini sudah lebih besar dari 4K, jadi tidak diperbesar lagi; yang berubah hanya ketajaman dan detail. ':'')+'Upscale ini bukan AI. Tekan Zoom 100% pada Sebelum / sesudah untuk melihat bedanya.';toggle(box);box.append(n)};
 })();
 </script>
 </body></html>
