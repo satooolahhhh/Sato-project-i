@@ -1,7 +1,9 @@
 package com.satoo.media
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.ContentValues
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
@@ -26,7 +28,14 @@ class MainActivity : AppCompatActivity() {
     private var chooser: ValueCallback<Array<Uri>>? = null
 
     private val picker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        chooser?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
+        val data = r.data
+        val uris: Array<Uri>? = if (r.resultCode == Activity.RESULT_OK && data != null) {
+            val clip = data.clipData
+            if (clip != null) Array(clip.itemCount) { clip.getItemAt(it).uri }
+            else data.data?.let { arrayOf(it) }
+        } else null
+        Toast.makeText(this, "${uris?.size ?: 0} file dipilih", Toast.LENGTH_SHORT).show()
+        chooser?.onReceiveValue(uris)
         chooser = null
     }
 
@@ -84,8 +93,16 @@ class MainActivity : AppCompatActivity() {
             ): Boolean {
                 chooser?.onReceiveValue(null)
                 chooser = callback
+                // Ambil jenis file dari halaman (image/*, video/*, audio/*); abaikan ekstensi seperti .heic
+                val mimes = params.acceptTypes.flatMap { it.split(",") }.map { it.trim() }.filter { it.contains("/") }
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                    if (mimes.isNotEmpty()) putExtra(Intent.EXTRA_MIME_TYPES, mimes.toTypedArray())
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                }
                 return try {
-                    picker.launch(params.createIntent())
+                    picker.launch(intent)
                     true
                 } catch (e: Exception) {
                     chooser = null
