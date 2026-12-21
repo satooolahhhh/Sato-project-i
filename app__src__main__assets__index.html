@@ -375,13 +375,15 @@ function maker(src,img,m,clip){
    let cw=sw,ch=sh;if(ratio){if(cw/ch>ratio)cw=ch*ratio;else ch=cw/ratio}
    const k=Math.min(side/Math.min(cw,ch),3840/Math.max(cw,ch));c.width=Math.round(cw*k/2)*2;c.height=Math.round(ch*k/2)*2;c.style.cssText='max-width:100%;max-height:360px;border-radius:22px';view.append(c);
    const g=c.getContext('2d',{alpha:false}),draw=(s,w,h,zoom=1,alpha=1)=>{const z=Math.max(c.width/w,c.height/h)*zoom;g.globalAlpha=alpha;g.drawImage(s,(c.width-w*z)/2,(c.height-h*z)/2,w*z,h*z);g.globalAlpha=1};
-   const photo=(z,a)=>draw(still,sw,sh,z,a),movie=(z,a)=>draw(v,v.videoWidth,v.videoHeight,z,a);
+   const stillC=el('canvas');stillC.width=c.width;stillC.height=c.height;const sg=stillC.getContext('2d');sg.imageSmoothingQuality='high';
+   const setStill=()=>{const w2=still.naturalWidth||still.width,h2=still.naturalHeight||still.height,z=Math.max(c.width/w2,c.height/h2);sg.drawImage(still,(c.width-w2*z)/2,(c.height-h2*z)/2,w2*z,h2*z)};setStill();
+   const photo=(z,a)=>draw(stillC,stillC.width,stillC.height,z,a),movie=(z,a)=>draw(v,v.videoWidth,v.videoHeight,z,a);
    // versi HD / efek HDR dari foto, disiapkan sebelum merekam
    const fine=el('canvas');fine.width=c.width;fine.height=c.height;const fg=fine.getContext('2d');fg.imageSmoothingQuality='high';
-   const polish=src2=>{const w2=src2.naturalWidth||src2.width,h2=src2.naturalHeight||src2.height,z=Math.max(c.width/w2,c.height/h2);fg.drawImage(src2,(c.width-w2*z)/2,(c.height-h2*z)/2,w2*z,h2*z);
+   const polish=src2=>{const w2=src2.naturalWidth||src2.width,h2=src2.naturalHeight||src2.height,z=Math.max(c.width/w2,c.height/h2);fg.drawImage(src2,(c.width-w2*z)/2,(c.height-h2*z)/2,w2*z,h2*z);if(opt.gcam&&window.__gcam)fg.drawImage(window.__gcam(fine),0,0);
    const px=fg.getImageData(0,0,fine.width,fine.height),d=px.data,o=d.slice(),W=fine.width*4,hdr=fx.value==='hdr';
-   for(let i=0;i<d.length;i+=4){const y=(o[i]*2+o[i+1]*5+o[i+2])/8,t=y/255,boost=hdr?1+.16*t*t*(1.6-t):1,sat=hdr?1.14:1.04;
-    for(let p=i;p<i+3;p++){let val=o[p];if(p>=W&&p<d.length-W)val+=.18*(4*val-o[p-4]-o[p+4]-o[p-W]-o[p+W]);d[p]=(y+(val-y)*sat)*boost}}
+   for(let i=0;i<d.length;i+=4){const y=(o[i]*2+o[i+1]*5+o[i+2])/8,t=y/255,boost=hdr?1+(opt.gcam?.06:.16)*t*t*(1.6-t):1,sat=hdr?1.14:1.04;
+    for(let p=i;p<i+3;p++){let val=o[p];if(p>=W&&p<d.length-W)val+=(opt.gcam?.05:.18)*(4*val-o[p-4]-o[p+4]-o[p-W]-o[p+W]);d[p]=(y+(val-y)*sat)*boost}}
    fg.putImageData(px,0,0)};
    polish(liveStill||still);
    const sharp=a=>draw(fine,fine.width,fine.height,1,a),ease=q=>{q=Math.max(0,Math.min(1,q));return q*q*(3-2*q)};
@@ -411,7 +413,7 @@ function maker(src,img,m,clip){
      const [pf,mov]=item,pic=new Image();pic.src=URL.createObjectURL(pf);let ok=true;try{await pic.decode()}catch(e){ok=false}
      v.src=playUrl(mov);await v.play();v.pause();
      if(ok)still=pic;else{still=el('canvas');still.width=v.videoWidth;still.height=v.videoHeight;still.getContext('2d').drawImage(v,0,0)}
-     sw=still.naturalWidth||still.width;sh=still.naturalHeight||still.height;polish(still);
+     sw=still.naturalWidth||still.width;sh=still.naturalHeight||still.height;setStill();polish(still);
      if(!song){audio=null;try{audio=await ac.decodeAudioData(await mov.arrayBuffer())}catch(e){}}
      await anim(.6,t=>{base();enter(a=>photo(1,a),t/.6)});await anim(.4,()=>photo());prev.getContext('2d').drawImage(c,0,0);
     }
@@ -971,18 +973,29 @@ function hq(src,soft){
  og.putImageData(res,0,0);return out;
 }
 function gcam(src){
- const lv=opt.gcam,sr=lv===2?20:12,cl=lv===2?.32:.2,lift=lv===2?.55:.38,w=src.width,h=src.height,n=w*h;
+ const lv=opt.gcam,w=src.width,h=src.height,n=w*h;
  const im=src.getContext('2d').getImageData(0,0,w,h),d=im.data,Y=new Uint8ClampedArray(n),Cb=new Int16Array(n),Cr=new Int16Array(n);
  for(let i=0,j=0;i<n;i++,j+=4){const R=d[j],G=d[j+1],B=d[j+2],y=.299*R+.587*G+.114*B;Y[i]=y;Cb[i]=B-y;Cr[i]=R-y}
- // 1) kurangi noise: bilateral yang menjaga tepi, warna dihaluskan lebih kuat
- const OFF=[[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1],[2,0],[-2,0],[0,2],[0,-2]],SW=OFF.map(([a,b])=>Math.exp(-(a*a+b*b)/3.92)),idx=OFF.map(([a,b])=>b*w+a),WL=new Float32Array(256),WC=new Float32Array(256);
- for(let k=0;k<256;k++){WL[k]=Math.exp(-k*k/(2*sr*sr));WC[k]=Math.exp(-k*k/(9.6*sr*sr))}
+ // ukur noise dari area yang rata (median selisih terhadap tetangga)
+ const dif=[];for(let y=3;y<h-3;y+=5)for(let x=3;x<w-3;x+=5){const i=y*w+x;dif.push(Math.abs(Y[i]-(Y[i-1]+Y[i+1]+Y[i-w]+Y[i+w])/4))}
+ dif.sort((p,q)=>p-q);const sigma=Math.max(.5,(dif[Math.floor(dif.length*.5)]||1)*1.25);
+ const sr=Math.max(7,Math.min(32,sigma*3.4*(lv===2?1.3:.85)));
+ // 1) kurangi noise: bilateral penjaga tepi; area gelap dihaluskan lebih kuat, warna lebih kuat lagi
+ const OFF=[[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1],[2,0],[-2,0],[0,2],[0,-2]],SW=OFF.map(([a,b])=>Math.exp(-(a*a+b*b)/3.92)),idx=OFF.map(([a,b])=>b*w+a);
+ const tab=k=>{const t=new Float32Array(256);for(let i=0;i<256;i++)t[i]=Math.exp(-i*i/(2*k*k));return t},WL=tab(sr),WLd=tab(sr*1.8),WC=tab(sr*2.2),WCd=tab(sr*3.2);
  const Y2=Y.slice(),Cb2=Cb.slice(),Cr2=Cr.slice();
- for(let y=2;y<h-2;y++)for(let x=2,i=y*w+2;x<w-2;x++,i++){const yc=Y[i];let sY=0,wY=0,sB=0,sR=0,wC=0;for(let k=0;k<13;k++){const q=i+idx[k],dy=Math.abs(Y[q]-yc),a=SW[k]*WL[dy],b=SW[k]*WC[dy];sY+=a*Y[q];wY+=a;sB+=b*Cb[q];sR+=b*Cr[q];wC+=b}Y2[i]=sY/wY;Cb2[i]=sB/wC;Cr2[i]=sR/wC}
- // 2) lapisan dasar (cahaya) untuk tone mapping lokal ala HDR+
+ for(let y=2;y<h-2;y++)for(let x=2,i=y*w+2;x<w-2;x++,i++){const yc=Y[i],dk=yc<70,TL=dk?WLd:WL,TC=dk?WCd:WC;let sY=0,wY=0,sB=0,sR=0,wC=0;for(let k=0;k<13;k++){const q=i+idx[k],dy=Math.abs(Y[q]-yc),a=SW[k]*TL[dy],b=SW[k]*TC[dy];sY+=a*Y[q];wY+=a;sB+=b*Cb[q];sR+=b*Cr[q];wC+=b}Y2[i]=sY/wY;Cb2[i]=sB/wC;Cr2[i]=sR/wC}
+ // 2) lapisan cahaya untuk tone mapping lokal
  const f=Math.max(1,Math.round(Math.max(w,h)/360)),sw=Math.ceil(w/f),sh=Math.ceil(h/f);let S=new Float32Array(sw*sh),T=new Float32Array(sw*sh);const cnt=new Float32Array(sw*sh);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=((y/f)|0)*sw+((x/f)|0);S[k]+=Y2[y*w+x];cnt[k]++}
  for(let k=0;k<S.length;k++)S[k]/=cnt[k]||1;
+ // seberapa terang foto ini, dan seberapa lebar rentangnya: foto yang sudah terang atau sudah kontras tinggi tidak diangkat lagi
+ const sorted=Float32Array.from(S).sort(),key=sorted.reduce((a,v)=>a+v,0)/sorted.length/255,spread=sorted[Math.floor(sorted.length*.95)]-sorted[Math.floor(sorted.length*.05)];
+ let clip=0;for(const v of sorted)if(v>235)clip++;clip/=sorted.length;
+ const cl1=v=>Math.max(0,Math.min(1,v)),
+  lift=(lv===2?.55:.38)*cl1((.40-key)/.25)*Math.max(.25,Math.min(1,(200-spread)/90)),
+  hc=.05+.12*cl1((key-.5)/.3)+.25*clip,
+  cl=(lv===2?.3:.18)*Math.max(.3,Math.min(1,1-sigma/8));
  const r=Math.max(4,Math.round(sw/18));
  for(let pass=0;pass<2;pass++){
   for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){let a=0;for(let k=-r;k<=r;k++)a+=S[y*sw+Math.max(0,Math.min(sw-1,x+k))];T[y*sw+x]=a/(2*r+1)}
@@ -990,10 +1003,11 @@ function gcam(src){
  for(let y=0;y<h;y++){const gy=Math.min(sh-1.001,y/f),y0=gy|0,fy=gy-y0;
   for(let x=0;x<w;x++){const gx=Math.min(sw-1.001,x/f),x0=gx|0,fx=gx-x0,i=y*w+x,j=i*4,
    base=(S[y0*sw+x0]*(1-fx)+S[y0*sw+x0+1]*fx)*(1-fy)+(S[(y0+1)*sw+x0]*(1-fx)+S[(y0+1)*sw+x0+1]*fx)*fy,yy=Y2[i],det=yy-base,t=base/255;
-   const f1=t+lift*(1-t)*(1-t)*t*2,f2=f1-.08*f1*f1*f1,yn=255*f2+(Math.abs(det)>2?det*(1+cl):det*(1+cl*.3)),sat=1.05+.1*(1-t),R=yn+Cr2[i]*sat,B=yn+Cb2[i]*sat;
+   const f1=t+lift*(1-t)*(1-t)*t*2,f2=f1-hc*f1*f1*f1,gain=1+cl*Math.min(1,t*3.3),yn=255*f2+(Math.abs(det)>2?det*gain:det*(1+(gain-1)*.3)),sat=1.04+.08*(1-t),R=yn+Cr2[i]*sat,B=yn+Cb2[i]*sat;
    d[j]=R;d[j+1]=(yn-.299*R-.114*B)/.587;d[j+2]=B}}
  const out=document.createElement('canvas');out.width=w;out.height=h;out.getContext('2d').putImageData(im,0,0);return out;
 }
+window.__gcam=gcam;
 const base=upscale;upscale=src=>{const s=opt.gcam?gcam(src):src;return opt.hq?hq(s,!!opt.gcam):base(s)};
 function toggle(parent){const b=button('',()=>{opt.hq=!opt.hq;persist();t()},parent),t=()=>{b.textContent='\uD83D\uDD2C Upscale kualitas tinggi '+(opt.hq?'ON':'OFF');b.title='Lanczos + penajaman di tepi. Bukan AI. Lebih lambat.'};t();
  const g2=button('',()=>{opt.gcam=((opt.gcam||0)+1)%3;persist();t2()},parent),t2=()=>{g2.textContent='\uD83D\uDCF7 Gaya Gcam: '+['OFF','Halus','Kuat'][opt.gcam||0];g2.title='Kurangi noise + tone mapping lokal dari satu foto. Bukan gabungan banyak foto seperti Gcam asli.'};t2();return b}
